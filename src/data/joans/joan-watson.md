@@ -5,7 +5,7 @@ category: fictional
 categoryLabel: "Fictional Joans"
 tags: ["Television", "Elementary"]
 significance: notable
-wikipedia: "Joan_Watson_(Elementary)"
+wikipedia: "Elementary_(TV_series)"
 fictional: true
 ---
 
