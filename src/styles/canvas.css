@@ -30,9 +30,16 @@
   border: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: color var(--duration) var(--ease), transform var(--duration) var(--ease);
+  transition: color var(--duration) var(--ease), transform var(--duration) var(--ease), opacity var(--duration) var(--ease);
   padding: 0;
   line-height: 1.2;
+  opacity: 0;
+  animation: node-fade-in 500ms var(--ease) forwards;
+}
+
+@keyframes node-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .joan-node:hover,
@@ -82,6 +89,8 @@
   pointer-events: none;
   user-select: none;
   transition: opacity var(--duration) var(--ease);
+  opacity: 0;
+  animation: node-fade-in 500ms var(--ease) 800ms forwards;
 }
 
 /* Profile cards */

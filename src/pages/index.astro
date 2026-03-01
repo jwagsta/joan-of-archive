@@ -146,4 +146,17 @@ const tickerNames = sorted.map(j => j.data.name).join('  /  ');
       <div role="listitem">{joan.data.name} — {joan.data.dates} — {joan.data.categoryLabel}</div>
     ))}
   </div>
+
+  <script>
+    import { initCanvasInteraction } from '../scripts/canvas-interaction';
+    import { initCardInteraction } from '../scripts/card-interaction';
+    import { initFilterInteraction } from '../scripts/filter-interaction';
+
+    const viewport = document.querySelector('.canvas-viewport') as HTMLElement;
+    const canvas = document.getElementById('canvas') as HTMLElement;
+
+    const canvasController = initCanvasInteraction(viewport, canvas);
+    initCardInteraction(canvas, canvasController);
+    initFilterInteraction(canvasController);
+  </script>
 </Layout>
