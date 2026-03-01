@@ -1,9 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+const joans = await getCollection('joans');
 ---
 <Layout>
   <main style="padding: 80px; text-align: center;">
     <h1 style="font-family: var(--font-display); font-size: 72px; letter-spacing: -0.03em;">Famous Joans</h1>
-    <p style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.10em; text-transform: uppercase; color: var(--color-text-secondary); margin-top: 16px;">AN ENCYCLOPAEDIA OF REMARKABLE WOMEN</p>
+    <p style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.10em; text-transform: uppercase; color: var(--color-text-secondary); margin-top: 16px;">LOADED {joans.length} JOANS</p>
   </main>
 </Layout>
