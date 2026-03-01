@@ -1,14 +1,28 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { getCollection, render } from 'astro:content';
-import { computePositions, getCategoryLabelPositions } from '../scripts/positions';
+import fameData from '../data/fame.json';
 
 const joans = await getCollection('joans');
 const sorted = joans.sort((a, b) => a.data.name.localeCompare(b.data.name));
 
-// Compute positions for constellation layout
-const positions = computePositions(joans);
-const categoryPositions = getCategoryLabelPositions();
+// Fame: compute opacity (0.35–1.0) using log scale
+const fameMap = fameData as Record<string, number>;
+const fameValues = Object.values(fameMap).filter(v => v > 0);
+const maxFame = Math.log(Math.max(...fameValues));
+const minFame = Math.log(Math.min(...fameValues));
+function fameOpacity(id: string): number {
+  const views = fameMap[id] || 0;
+  if (views === 0) return 0.35;
+  const t = (Math.log(views) - minFame) / (maxFame - minFame); // 0–1
+  return 0.35 + t * 0.65; // 0.35–1.0
+}
+function formatViews(id: string): string {
+  const v = fameMap[id] || 0;
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 1_000) return `${(v / 1_000).toFixed(0)}K`;
+  return v.toString();
+}
 
 // Pre-render all markdown bodies
 const rendered = await Promise.all(
@@ -18,125 +32,139 @@ const rendered = await Promise.all(
   })
 );
 
-// Category metadata for filters and positioning
+// Group by category
 const categories = [
-  { id: 'rulers-warriors', label: 'RULERS & WARRIORS' },
-  { id: 'literature', label: 'LITERATURE' },
-  { id: 'film-tv-theater', label: 'FILM / TV / THEATER' },
-  { id: 'music', label: 'MUSIC' },
-  { id: 'science-medicine', label: 'SCIENCE & MEDICINE' },
-  { id: 'art', label: 'ART' },
-  { id: 'sports', label: 'SPORTS' },
-  { id: 'activism', label: 'ACTIVISM' },
-  { id: 'miscellaneous', label: 'MISCELLANEOUS' },
-  { id: 'fictional', label: 'FICTIONAL' },
+  { id: 'rulers-warriors', label: 'Rulers & Warriors' },
+  { id: 'literature', label: 'Literature' },
+  { id: 'film-tv-theater', label: 'Film / TV / Theater' },
+  { id: 'music', label: 'Music' },
+  { id: 'science-medicine', label: 'Science & Medicine' },
+  { id: 'art', label: 'Art' },
+  { id: 'sports', label: 'Sports' },
+  { id: 'activism', label: 'Activism' },
+  { id: 'miscellaneous', label: 'Miscellaneous' },
+  { id: 'fictional', label: 'Fictional' },
 ];
 
-// Ticker names
-const tickerNames = sorted.map(j => j.data.name).join('  /  ');
+const byCategory = new Map<string, typeof rendered>();
+for (const cat of categories) {
+  byCategory.set(
+    cat.id,
+    rendered
+      .filter(j => j.data.category === cat.id)
+      .sort((a, b) => a.data.name.localeCompare(b.data.name))
+  );
+}
+
+// Build a summary map: joanId -> first sentence of first paragraph
+const summaries = new Map<string, string>();
+for (const joan of joans) {
+  const rawBody = joan.body || '';
+  const firstLine = rawBody.split('\n').find(l => l.trim().length > 0) || '';
+  const firstSentence = firstLine.split(/(?<=\.)\s/)[0] || firstLine;
+  summaries.set(joan.id, firstSentence.slice(0, 120) + (firstSentence.length > 120 ? '…' : ''));
+}
 ---
 
 <Layout>
   <!-- Navigation -->
   <nav class="nav" role="navigation">
-    <a href="/" class="nav__wordmark">Famous Joans</a>
-    <div class="nav__filters" role="tablist" aria-label="Category filters">
-      <button class="nav__filter nav__filter--active" data-category="all">ALL</button>
-      {categories.map(cat => (
-        <button class="nav__filter" data-category={cat.id}>{cat.label}</button>
-      ))}
-    </div>
-    <button class="nav__menu-toggle" aria-label="Toggle category filters" aria-expanded="false">
-      FILTER
-    </button>
+    <a href="/" class="nav__wordmark">Joan of Archive</a>
   </nav>
 
-  <!-- Canvas -->
-  <main class="canvas-viewport" role="main" aria-label="Interactive constellation of famous Joans">
-    <div class="canvas" id="canvas">
-      <!-- Category labels -->
-      {categories.map(cat => (
-        <span
-          class="canvas__category-label"
-          data-category={cat.id}
-          style={`left: ${categoryPositions.get(cat.id)?.x}px; top: ${categoryPositions.get(cat.id)?.y}px;`}
-        >
-          {cat.label}
-        </span>
-      ))}
+  <!-- Hover tooltip -->
+  <div class="joan-tooltip" id="joan-tooltip" hidden></div>
 
-      <!-- Joan nodes -->
-      {rendered.map((joan, index) => (
-        <button
-          class:list={[
-            'joan-node',
-            `joan-node--${joan.data.significance}`,
-            { 'joan-node--fictional': joan.data.fictional }
-          ]}
-          data-joan={joan.id}
-          data-category={joan.data.category}
-          aria-label={`${joan.data.name}, ${joan.data.dates}`}
-          style={`left: ${positions.get(joan.id)?.x ?? 0}px; top: ${positions.get(joan.id)?.y ?? 0}px; animation-delay: ${Math.min(index * 30, 1200)}ms;`}
-        >
-          {joan.data.name}
-        </button>
-      ))}
-
-      <!-- Profile cards (hidden, one per Joan) -->
-      {rendered.map(joan => (
-        <article
-          class="joan-card"
-          id={`card-${joan.id}`}
-          data-joan={joan.id}
-          hidden
-          role="dialog"
-          aria-label={`Profile: ${joan.data.name}`}
-        >
-          <button class="joan-card__close" aria-label="Close profile">CLOSE</button>
-          <div class="joan-card__header">
-            <div class="joan-card__name-block">
-              <h2 class="joan-card__name">{joan.data.name}</h2>
-              <span class="joan-card__dates">{joan.data.dates}</span>
-            </div>
-            {joan.data.wikipedia && (
-              <img
-                class="joan-card__image"
-                src={`/images/${joan.id}.jpg`}
-                alt={`Portrait of ${joan.data.name}`}
-                loading="lazy"
-                onerror="this.style.display='none'"
-              />
-            )}
-          </div>
-          <hr class="joan-card__rule" />
-          <div class="joan-card__body">
-            <joan.Content />
-          </div>
-          <footer class="joan-card__footer">
-            <span class="joan-card__tags">
-              {joan.data.tags.join(' / ')}
-            </span>
-            {joan.data.wikipedia && (
-              <a
-                class="joan-card__wiki-link"
-                href={`https://en.wikipedia.org/wiki/${joan.data.wikipedia}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                WIKIPEDIA &rarr;
-              </a>
-            )}
-          </footer>
-        </article>
-      ))}
-    </div>
+  <!-- Category grid -->
+  <main class="joan-grid" role="main">
+    {categories.map(cat => {
+      const members = byCategory.get(cat.id) || [];
+      if (members.length === 0) return null;
+      return (
+        <section class="joan-category" data-category={cat.id}>
+          <h2 class="joan-category__heading">{cat.label}</h2>
+          {members.map(joan => (
+            <button
+              class:list={[
+                'joan-name',
+                { 'joan-name--fictional': joan.data.fictional },
+              ]}
+              data-joan={joan.id}
+              data-summary={summaries.get(joan.id)}
+              data-dates={joan.data.dates}
+              style={`opacity: ${fameOpacity(joan.id)};`}
+              aria-label={`${joan.data.name}, ${joan.data.dates}`}
+            >
+              {joan.data.name}
+            </button>
+          ))}
+        </section>
+      );
+    })}
   </main>
+
+  <!-- Profile cards (hidden, one per Joan) -->
+  {rendered.map(joan => (
+    <article
+      class="joan-card"
+      id={`card-${joan.id}`}
+      data-joan={joan.id}
+      hidden
+      role="dialog"
+      aria-label={`Profile: ${joan.data.name}`}
+    >
+      <button class="joan-card__close" aria-label="Close profile">&times;</button>
+      <div class="joan-card__header">
+        {joan.data.wikipedia && (
+          <img
+            class="joan-card__image"
+            src={`/images/${joan.id}.jpg`}
+            alt={`Portrait of ${joan.data.name}`}
+            loading="lazy"
+            onerror="this.style.display='none'"
+          />
+        )}
+        <h2 class="joan-card__name">{joan.data.name}</h2>
+        <span class="joan-card__dates">{joan.data.dates}</span>
+        {(fameMap[joan.id] || 0) > 0 && (
+          <span class="joan-card__fame">{formatViews(joan.id)} Wikipedia views/yr</span>
+        )}
+      </div>
+      <hr class="joan-card__rule" />
+      <div class="joan-card__body">
+        <joan.Content />
+      </div>
+      <footer class="joan-card__footer">
+        <span class="joan-card__tags">
+          {joan.data.tags.join(' / ')}
+        </span>
+        {joan.data.wikipedia && (
+          <a
+            class="joan-card__wiki-link"
+            href={`https://en.wikipedia.org/wiki/${joan.data.wikipedia}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            WIKIPEDIA &rarr;
+          </a>
+        )}
+      </footer>
+    </article>
+  ))}
 
   <!-- Ticker -->
   <div class="ticker" aria-hidden="true">
     <div class="ticker__track">
-      <span class="ticker__content">{tickerNames}&nbsp;&nbsp;/&nbsp;&nbsp;</span>
-      <span class="ticker__content" aria-hidden="true">{tickerNames}&nbsp;&nbsp;/&nbsp;&nbsp;</span>
+      <div class="ticker__content">
+        {sorted.map(joan => (
+          <><button class="ticker__name" data-joan={joan.id}>{joan.data.name}</button><span class="ticker__separator">/</span></>
+        ))}
+      </div>
+      <div class="ticker__content" aria-hidden="true">
+        {sorted.map(joan => (
+          <><button class="ticker__name" data-joan={joan.id}>{joan.data.name}</button><span class="ticker__separator">/</span></>
+        ))}
+      </div>
     </div>
   </div>
 
@@ -148,15 +176,157 @@ const tickerNames = sorted.map(j => j.data.name).join('  /  ');
   </div>
 
   <script>
-    import { initCanvasInteraction } from '../scripts/canvas-interaction';
-    import { initCardInteraction } from '../scripts/card-interaction';
-    import { initFilterInteraction } from '../scripts/filter-interaction';
+    let activeCard: HTMLElement | null = null;
+    let activeBtn: HTMLElement | null = null;
+    const tooltip = document.getElementById('joan-tooltip') as HTMLElement;
+    let tooltipTimeout: ReturnType<typeof setTimeout> | null = null;
 
-    const viewport = document.querySelector('.canvas-viewport') as HTMLElement;
-    const canvas = document.getElementById('canvas') as HTMLElement;
+    function positionCard(card: HTMLElement, triggerBtn: HTMLElement) {
+      const isMobile = window.innerWidth <= 500;
+      if (isMobile) return; // CSS handles mobile positioning
 
-    const canvasController = initCanvasInteraction(viewport, canvas);
-    initCardInteraction(canvas, canvasController);
-    initFilterInteraction(canvasController);
+      const rect = triggerBtn.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const cardWidth = 400;
+      const margin = 24;
+
+      // Decide left vs right: put card on opposite side of the name
+      let left: number;
+      if (rect.left > vw / 2) {
+        left = Math.max(margin, rect.left - cardWidth - margin);
+      } else {
+        left = Math.min(vw - cardWidth - margin, rect.right + margin);
+      }
+
+      // Place it, then measure actual height and clamp
+      card.style.left = `${left}px`;
+      card.style.top = `0px`;
+      const cardHeight = card.getBoundingClientRect().height;
+
+      let top = Math.max(60, rect.top);
+      // Push up if it would overflow the bottom (leave room for ticker)
+      const bottomLimit = vh - 50;
+      if (top + cardHeight > bottomLimit) {
+        top = Math.max(60, bottomLimit - cardHeight);
+      }
+
+      card.style.top = `${top}px`;
+    }
+
+    function openCard(joanId: string, triggerBtn?: HTMLElement) {
+      closeCard();
+      const card = document.getElementById(`card-${joanId}`);
+      if (!card) return;
+
+      // Hide tooltip
+      tooltip.hidden = true;
+
+      card.hidden = false;
+      activeCard = card;
+
+      // Highlight source button
+      const btn = triggerBtn || document.querySelector(`.joan-name[data-joan="${joanId}"]`) as HTMLElement;
+      if (btn) {
+        btn.classList.add('joan-name--active');
+        activeBtn = btn;
+        positionCard(card, btn);
+      }
+
+      card.setAttribute('tabindex', '-1');
+      card.focus({ preventScroll: true });
+    }
+
+    function closeCard() {
+      if (activeCard) {
+        activeCard.hidden = true;
+        activeCard.removeAttribute('tabindex');
+        activeCard.style.left = '';
+        activeCard.style.top = '';
+      }
+      if (activeBtn) {
+        activeBtn.classList.remove('joan-name--active');
+        activeBtn.focus({ preventScroll: true });
+      }
+      activeCard = null;
+      activeBtn = null;
+    }
+
+    // Tooltip on hover
+    document.querySelectorAll('.joan-name').forEach(btn => {
+      btn.addEventListener('mouseenter', (e) => {
+        const el = btn as HTMLElement;
+        const dates = el.dataset.dates || '';
+        const summary = el.dataset.summary || '';
+        tooltip.innerHTML = `<strong>${el.textContent}</strong><br><span class="joan-tooltip__dates">${dates}</span><br>${summary}`;
+
+        const rect = el.getBoundingClientRect();
+        tooltip.hidden = false;
+
+        // Position tooltip near cursor
+        const ttRect = tooltip.getBoundingClientRect();
+        let left = rect.right + 12;
+        let top = rect.top;
+
+        // If it would go off right edge, put it on the left
+        if (left + ttRect.width > window.innerWidth - 16) {
+          left = rect.left - ttRect.width - 12;
+        }
+        // Clamp vertical
+        top = Math.min(top, window.innerHeight - ttRect.height - 16);
+        top = Math.max(top, 60);
+
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${top}px`;
+      });
+
+      btn.addEventListener('mouseleave', () => {
+        tooltip.hidden = true;
+      });
+    });
+
+    // Name button clicks — toggle if already selected
+    document.querySelectorAll('.joan-name').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const el = btn as HTMLElement;
+        if (el.classList.contains('joan-name--active')) {
+          closeCard();
+          return;
+        }
+        const joanId = el.dataset.joan;
+        if (joanId) openCard(joanId, el);
+      });
+    });
+
+    // Ticker name clicks
+    document.querySelectorAll('.ticker__name').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const joanId = (btn as HTMLElement).dataset.joan;
+        if (joanId) openCard(joanId);
+      });
+    });
+
+    // Close button
+    document.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('.joan-card__close')) {
+        e.stopPropagation();
+        closeCard();
+      }
+    });
+
+    // Click outside card closes it
+    document.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (activeCard && !target.closest('.joan-card') && !target.closest('.joan-name') && !target.closest('.ticker__name')) {
+        closeCard();
+      }
+    });
+
+    // Escape closes card
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && activeCard) {
+        closeCard();
+      }
+    });
   </script>
 </Layout>

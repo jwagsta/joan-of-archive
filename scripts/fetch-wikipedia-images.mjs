@@ -12,7 +12,7 @@ import { join } from 'node:path';
 const CONTENT_DIR = 'src/data/joans';
 const OUTPUT_DIR = 'public/images';
 const API_BASE = 'https://en.wikipedia.org/api/rest_v1/page/summary';
-const DELAY_MS = 2000; // polite rate limiting
+const DELAY_MS = 3000; // polite rate limiting
 
 async function main() {
   await mkdir(OUTPUT_DIR, { recursive: true });

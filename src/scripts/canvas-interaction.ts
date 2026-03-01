@@ -8,7 +8,7 @@ export function initCanvasInteraction(
   let panX = 0;
   let panY = 0;
   let scale = 1;
-  const MIN_SCALE = 0.2;
+  const MIN_SCALE = 0.45;
   const MAX_SCALE = 2.5;
 
   function applyTransform() {
@@ -21,9 +21,9 @@ export function initCanvasInteraction(
     const vh = viewport.clientHeight;
     // Start more zoomed in on mobile so names are legible
     if (vw < 768) {
-      scale = 0.5;
+      scale = 0.65;
     } else {
-      scale = 0.55;
+      scale = 0.8;
     }
     panX = (vw - 3000 * scale) / 2;
     panY = (vh - 2400 * scale) / 2;

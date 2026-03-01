@@ -12,21 +12,14 @@ export function initCardInteraction(
 
     const node = canvas.querySelector(`[data-joan="${joanId}"].joan-node`) as HTMLElement;
     const card = document.getElementById(`card-${joanId}`);
-    if (!node || !card) return;
-
-    // Position card near the node (desktop only)
-    const isMobile = window.innerWidth <= 768;
-    if (!isMobile) {
-      const nodeLeft = parseFloat(node.style.left) || 0;
-      const nodeTop = parseFloat(node.style.top) || 0;
-      card.style.left = `${nodeLeft}px`;
-      card.style.top = `${nodeTop + 40}px`;
-    }
+    if (!card) return;
 
     card.hidden = false;
-    node.style.visibility = 'hidden';
+    if (node) {
+      node.style.visibility = 'hidden';
+      activeNode = node;
+    }
     activeCard = card;
-    activeNode = node;
 
     // Focus the card for accessibility
     card.setAttribute('tabindex', '-1');
@@ -65,7 +58,7 @@ export function initCardInteraction(
   });
 
   // Close button inside cards
-  canvas.addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('.joan-card__close')) {
       e.stopPropagation();
       closeCard();
@@ -91,5 +84,5 @@ export function initCardInteraction(
     }
   });
 
-  return { closeCard };
+  return { closeCard, openCard };
 }
