@@ -1,9 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { getCollection, render } from 'astro:content';
+import { computePositions, getCategoryLabelPositions } from '../scripts/positions';
 
 const joans = await getCollection('joans');
 const sorted = joans.sort((a, b) => a.data.name.localeCompare(b.data.name));
+
+// Compute positions for constellation layout
+const positions = computePositions(joans);
+const categoryPositions = getCategoryLabelPositions();
 
 // Pre-render all markdown bodies
 const rendered = await Promise.all(
@@ -51,7 +56,11 @@ const tickerNames = sorted.map(j => j.data.name).join('  /  ');
     <div class="canvas" id="canvas">
       <!-- Category labels -->
       {categories.map(cat => (
-        <span class="canvas__category-label" data-category={cat.id}>
+        <span
+          class="canvas__category-label"
+          data-category={cat.id}
+          style={`left: ${categoryPositions.get(cat.id)?.x}px; top: ${categoryPositions.get(cat.id)?.y}px;`}
+        >
           {cat.label}
         </span>
       ))}
@@ -67,7 +76,7 @@ const tickerNames = sorted.map(j => j.data.name).join('  /  ');
           data-joan={joan.id}
           data-category={joan.data.category}
           aria-label={`${joan.data.name}, ${joan.data.dates}`}
-          style={`animation-delay: ${Math.min(index * 30, 1200)}ms;`}
+          style={`left: ${positions.get(joan.id)?.x ?? 0}px; top: ${positions.get(joan.id)?.y ?? 0}px; animation-delay: ${Math.min(index * 30, 1200)}ms;`}
         >
           {joan.data.name}
         </button>
