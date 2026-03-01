@@ -1,11 +1,140 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { getCollection } from 'astro:content';
+import { getCollection, render } from 'astro:content';
+
 const joans = await getCollection('joans');
+const sorted = joans.sort((a, b) => a.data.name.localeCompare(b.data.name));
+
+// Pre-render all markdown bodies
+const rendered = await Promise.all(
+  joans.map(async (joan) => {
+    const { Content } = await render(joan);
+    return { ...joan, Content };
+  })
+);
+
+// Category metadata for filters and positioning
+const categories = [
+  { id: 'rulers-warriors', label: 'RULERS & WARRIORS' },
+  { id: 'literature', label: 'LITERATURE' },
+  { id: 'film-tv-theater', label: 'FILM / TV / THEATER' },
+  { id: 'music', label: 'MUSIC' },
+  { id: 'science-medicine', label: 'SCIENCE & MEDICINE' },
+  { id: 'art', label: 'ART' },
+  { id: 'sports', label: 'SPORTS' },
+  { id: 'activism', label: 'ACTIVISM' },
+  { id: 'miscellaneous', label: 'MISCELLANEOUS' },
+  { id: 'fictional', label: 'FICTIONAL' },
+];
+
+// Ticker names
+const tickerNames = sorted.map(j => j.data.name).join('  /  ');
 ---
+
 <Layout>
-  <main style="padding: 80px; text-align: center;">
-    <h1 style="font-family: var(--font-display); font-size: 72px; letter-spacing: -0.03em;">Famous Joans</h1>
-    <p style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.10em; text-transform: uppercase; color: var(--color-text-secondary); margin-top: 16px;">LOADED {joans.length} JOANS</p>
+  <!-- Navigation -->
+  <nav class="nav" role="navigation">
+    <a href="/" class="nav__wordmark">Famous Joans</a>
+    <div class="nav__filters" role="tablist" aria-label="Category filters">
+      <button class="nav__filter nav__filter--active" data-category="all">ALL</button>
+      {categories.map(cat => (
+        <button class="nav__filter" data-category={cat.id}>{cat.label}</button>
+      ))}
+    </div>
+    <button class="nav__menu-toggle" aria-label="Toggle category filters" aria-expanded="false">
+      FILTER
+    </button>
+  </nav>
+
+  <!-- Canvas -->
+  <main class="canvas-viewport" role="main" aria-label="Interactive constellation of famous Joans">
+    <div class="canvas" id="canvas">
+      <!-- Category labels -->
+      {categories.map(cat => (
+        <span class="canvas__category-label" data-category={cat.id}>
+          {cat.label}
+        </span>
+      ))}
+
+      <!-- Joan nodes -->
+      {rendered.map((joan, index) => (
+        <button
+          class:list={[
+            'joan-node',
+            `joan-node--${joan.data.significance}`,
+            { 'joan-node--fictional': joan.data.fictional }
+          ]}
+          data-joan={joan.id}
+          data-category={joan.data.category}
+          aria-label={`${joan.data.name}, ${joan.data.dates}`}
+          style={`animation-delay: ${Math.min(index * 30, 1200)}ms;`}
+        >
+          {joan.data.name}
+        </button>
+      ))}
+
+      <!-- Profile cards (hidden, one per Joan) -->
+      {rendered.map(joan => (
+        <article
+          class="joan-card"
+          id={`card-${joan.id}`}
+          data-joan={joan.id}
+          hidden
+          role="dialog"
+          aria-label={`Profile: ${joan.data.name}`}
+        >
+          <button class="joan-card__close" aria-label="Close profile">CLOSE</button>
+          <div class="joan-card__header">
+            <div class="joan-card__name-block">
+              <h2 class="joan-card__name">{joan.data.name}</h2>
+              <span class="joan-card__dates">{joan.data.dates}</span>
+            </div>
+            {joan.data.wikipedia && (
+              <img
+                class="joan-card__image"
+                src={`/images/${joan.id}.jpg`}
+                alt={`Portrait of ${joan.data.name}`}
+                loading="lazy"
+                onerror="this.style.display='none'"
+              />
+            )}
+          </div>
+          <hr class="joan-card__rule" />
+          <div class="joan-card__body">
+            <joan.Content />
+          </div>
+          <footer class="joan-card__footer">
+            <span class="joan-card__tags">
+              {joan.data.tags.join(' / ')}
+            </span>
+            {joan.data.wikipedia && (
+              <a
+                class="joan-card__wiki-link"
+                href={`https://en.wikipedia.org/wiki/${joan.data.wikipedia}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                WIKIPEDIA &rarr;
+              </a>
+            )}
+          </footer>
+        </article>
+      ))}
+    </div>
   </main>
+
+  <!-- Ticker -->
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker__track">
+      <span class="ticker__content">{tickerNames}&nbsp;&nbsp;/&nbsp;&nbsp;</span>
+      <span class="ticker__content" aria-hidden="true">{tickerNames}&nbsp;&nbsp;/&nbsp;&nbsp;</span>
+    </div>
+  </div>
+
+  <!-- Screen reader fallback -->
+  <div class="sr-only" role="list" aria-label="All famous Joans">
+    {sorted.map(joan => (
+      <div role="listitem">{joan.data.name} — {joan.data.dates} — {joan.data.categoryLabel}</div>
+    ))}
+  </div>
 </Layout>

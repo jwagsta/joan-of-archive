@@ -1,0 +1,255 @@
+.canvas-viewport {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+.canvas-viewport:active {
+  cursor: grabbing;
+}
+
+.canvas {
+  position: absolute;
+  width: 3000px;
+  height: 2400px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* Joan name nodes */
+.joan-node {
+  position: absolute;
+  font-family: var(--font-display);
+  color: var(--color-text);
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--duration) var(--ease), transform var(--duration) var(--ease);
+  padding: 0;
+  line-height: 1.2;
+}
+
+.joan-node:hover,
+.joan-node:focus-visible {
+  color: var(--color-accent);
+  transform: translateX(4px);
+}
+
+.joan-node:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+.joan-node--major {
+  font-size: 36px;
+  letter-spacing: -0.02em;
+}
+
+.joan-node--notable {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.joan-node--standard {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.joan-node--fictional {
+  font-style: italic;
+}
+
+.joan-node--dimmed {
+  opacity: 0.15;
+  pointer-events: none;
+}
+
+/* Category labels on canvas */
+.canvas__category-label {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+  user-select: none;
+  transition: opacity var(--duration) var(--ease);
+}
+
+/* Profile cards */
+.joan-card {
+  position: absolute;
+  width: 480px;
+  max-width: 90vw;
+  background: var(--color-bg);
+  border: 1px solid var(--color-rule);
+  padding: var(--space-lg);
+  z-index: 50;
+  font-family: var(--font-body);
+}
+
+.joan-card__close {
+  display: none;
+  position: absolute;
+  top: var(--space-md);
+  right: var(--space-md);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: var(--space-xs);
+  transition: color var(--duration) var(--ease);
+}
+
+.joan-card__close:hover {
+  color: var(--color-accent);
+}
+
+.joan-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.joan-card__name-block {
+  flex: 1;
+  min-width: 0;
+}
+
+.joan-card__name {
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--color-text);
+}
+
+.joan-card__dates {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+  margin-top: var(--space-sm);
+}
+
+.joan-card__image {
+  width: 120px;
+  height: auto;
+  flex-shrink: 0;
+  filter: grayscale(100%) contrast(1.05);
+  opacity: 0.85;
+}
+
+.joan-card__rule {
+  border: none;
+  border-top: 1px solid var(--color-rule);
+  margin: var(--space-md) 0;
+}
+
+.joan-card__body {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-text);
+}
+
+.joan-card__body p {
+  margin-bottom: var(--space-md);
+}
+
+.joan-card__body p:last-child {
+  margin-bottom: 0;
+}
+
+.joan-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+}
+
+.joan-card__tags {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.joan-card__wiki-link {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  text-decoration: none;
+  transition: color var(--duration) var(--ease);
+}
+
+.joan-card__wiki-link:hover {
+  color: var(--color-accent);
+}
+
+/* Mobile: card becomes near-full-screen overlay */
+@media (max-width: 768px) {
+  .joan-card {
+    position: fixed;
+    top: 48px;
+    left: 0;
+    right: 0;
+    bottom: 40px;
+    width: 100%;
+    max-width: 100%;
+    overflow-y: auto;
+    z-index: 200;
+    padding: var(--space-md);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .joan-card__close {
+    display: block;
+  }
+
+  .joan-card__name {
+    font-size: 32px;
+  }
+
+  .joan-card__image {
+    width: 80px;
+  }
+}
+
+/* Screen reader only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Mobile: scale down canvas names */
+@media (max-width: 768px) {
+  .joan-node--major { font-size: 28px; }
+  .joan-node--notable { font-size: 20px; }
+  .joan-node--standard { font-size: 15px; }
+}
